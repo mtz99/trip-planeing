@@ -41,7 +41,7 @@ public class NotebookController {
     }
 
     @DeleteMapping("/notes/{id}")
-    public ResponseEntity<Void> delNote(@RequestBody @PathVariable Long id) {
+    public ResponseEntity<Void> delNote(@PathVariable Long id) {
         notesRepository.deleteById(id);
         return ResponseEntity.noContent().build();
     }
