@@ -3,13 +3,53 @@ services:
     image: postgres:15
     container_name: trip-planeing-app-db
     environment:
-      POSTGRES_DB: trip-planeing_app
-      POSTGRES_USER: tp-testuser
-      POSTGRES_PASSWORD: tp-testpassword
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
+      # Published so `./mvnw spring-boot:run` on the host can still reach it.
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      # `depends_on` alone only waits for the container to *start*. Postgres
+      # accepts no connections for a second or two after that, which is the
+      # usual reason a backend dies on first boot. pg_isready gates on *ready*.
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    container_name: trip-planeing-backend
+    environment:
+      # This is the one value that genuinely has to change inside the network:
+      # the backend reaches Postgres by service name, not localhost.
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      # Must stay published: the browser (not the frontend container) is what
+      # calls http://localhost:8080 from apiService.js.
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: trip-planeing-frontend
+    ports:
+      # Host 5173 keeps SecurityConfig's existing CORS origin valid.
+      - "5173:80"
+    depends_on:
+      - backend
     restart: unless-stopped
 
 volumes:

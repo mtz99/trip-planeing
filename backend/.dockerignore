@@ -1,0 +1,14 @@
+# Build output — rebuilt inside the image.
+target/
+
+# The wrapper jar is not tracked and not needed: this wrapper is
+# distributionType=only-script and fetches Maven itself.
+.mvn/wrapper/maven-wrapper.jar
+
+# Editor and OS cruft.
+.idea/
+*.iml
+.vscode/
+
+# Windows-only wrapper; the image runs the shell script.
+mvnw.cmd
