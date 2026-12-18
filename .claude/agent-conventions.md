@@ -27,6 +27,7 @@ This is a solo learning project. The user is deliberately building across the wh
 
 ## Boundaries
 
+- **When a surgical tool fails, never substitute a destructive one.** If `Edit` won't apply, do not reach for `Write` to "rebuild the file cleanly" — `Write` replaces the whole file, and an agent holding only its intended additions will produce a file containing only those. This has already destroyed `CLAUDE.md` once here. `Edit` is known to fail spuriously in this repo (`.gitattributes` enforces CRLF, and matches can fail on strings that are byte-for-byte correct); that is environmental, and the correct response is to try a shorter anchor, then **stop and report that the file needs a scripted patch**. An unfinished task is cheap; a destroyed file that you then report as a clean diff is not.
 - **Don't commit, push, or deploy** unless the user explicitly asks.
 - **Don't escalate scope or infrastructure** beyond what the task needs. Name the trigger that would justify more, rather than building it preemptively. This project is pre-MVP with a single hardcoded user — recommendations sized for production traffic are usually wrong here.
 - **Feature implementation happens in the main session.** Only `test-writer` and `docs-specialist` have write access, and only within their own lane. Everyone else hands findings and recommendations back; don't produce finished code diffs unasked.
