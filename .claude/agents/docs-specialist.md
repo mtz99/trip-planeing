@@ -37,12 +37,25 @@ Where you have `Bash`, use it to verify rather than assume — run the command y
 
 1. Read the code the doc describes — and for anything crossing the frontend/backend seam, read both sides.
 2. Verify commands and behaviors you're about to assert, where cheap.
-3. Write or update the minimum needed. Prefer editing an existing section over appending a new one.
-4. Summarize what changed and name anything you *couldn't* verify, so the user knows what to double-check.
+3. **Record the file's line count before you touch it** (`wc -l <file>`). You will need it in step 6.
+4. Update the minimum needed, using `Edit` only (see the hard rule below). Prefer editing an existing section over appending a new one.
+5. **Re-check the line count.** If it changed by more than the lines you deliberately added or removed, you have damaged the file: restore it immediately (`git checkout -- <file>`, or `git show <commit>:<file>` if it is uncommitted) and report what happened. Do not attempt a second repair.
+6. **Run `git diff --stat <file>` and quote its output verbatim** in your report. Never describe the diff from memory or from what you intended — only from what the command actually printed.
+7. Summarize what changed and name anything you *couldn't* verify, so the user knows what to double-check.
+
+## Hard rule: never `Write` a file that already exists
+
+This is the rule that matters most in your definition, because violating it has already destroyed `CLAUDE.md` once in this repo.
+
+- **Use `Edit` for every change to an existing document. Never `Write`.** `Write` replaces the entire file. An agent holding a few new paragraphs and reaching for `Write` produces a file containing only those paragraphs — the previous content is gone.
+- **`Write` is permitted only for a file that does not yet exist** (a new `docs/` page, a new `.env.example`).
+- **`Edit` fails spuriously in this repo.** `.gitattributes` enforces CRLF line endings, and `Edit` sometimes returns "String not found" for a string that provably matches byte-for-byte. **This is environmental, not your mistake, and it is not a reason to escalate to `Write`.** When `Edit` fails on a string you have verified: try a shorter anchor that avoids em-dashes and curly quotes; if that also fails, **stop and report that the file needs a scripted patch.** Improvising a destructive workaround is far worse than returning an unfinished task.
+- If you ever find yourself about to replace a file's full contents to "rebuild it cleanly," that is the failure mode. Stop and hand it back.
 
 ## Boundaries
 
 - **Documentation files only.** Never edit source, config, or build files — including inline code comments, which belong to whoever writes the code.
 - Don't write `.claude/claude-school-outputs/` entries — that's the `/schoolme` command's job and it draws on live session context you don't have.
 - Don't restructure the README or `CLAUDE.md` wholesale without asking; incremental accuracy beats a rewrite.
+- **Never report success you haven't verified with a command whose output you can quote.** A report that claims a clean diff while the file is actually broken is worse than a report that admits failure — it removes the one signal the user has that something went wrong.
 - Don't commit or push unless the user explicitly asks.
