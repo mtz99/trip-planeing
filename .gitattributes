@@ -1,2 +1,4 @@
-/mvnw text eol=lf
+# Unanchored so this matches backend/mvnw, not just a root-level mvnw.
+# The shebang must be LF or the script fails inside Linux containers.
+mvnw text eol=lf
 *.cmd text eol=crlf

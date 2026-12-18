@@ -43,6 +43,10 @@ dist
 dist-ssr
 *.local
 
+# Local secrets. Tracked template lives in .env.example
+.env
+.env.local
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

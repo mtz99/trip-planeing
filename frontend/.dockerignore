@@ -1,0 +1,15 @@
+# Critical: without this, the host node_modules is copied into the build
+# context. That is slow, and native binaries built for Windows can break the
+# Linux `npm ci` inside the image.
+node_modules/
+
+# Build output — regenerated inside the image.
+dist/
+
+# Editor and OS cruft.
+.vscode/
+.idea/
+
+# Never bake local secrets into an image layer.
+.env
+.env.local

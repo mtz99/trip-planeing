@@ -14,16 +14,25 @@ Monorepo with two independently built apps plus root-level orchestration:
 
 - `backend/` — Spring Boot 3.5.0 REST API, Java 24, Maven wrapper
 - `frontend/` — React 19 + Vite 6 SPA
-- `docker-compose.yaml` — Postgres 15 only; the apps are not containerized yet
+- `docker-compose.yaml` — all three services (Postgres 15, backend, frontend), built from `backend/Dockerfile` and `frontend/Dockerfile`
 
 ## Commands
 
 Run backend and frontend from their own directories — there is no root-level build.
 
-**Database** (start first; the backend fails to boot without it):
+**Whole stack** — frontend on :5173, backend on :8080, Postgres on :5432:
 ```bash
-docker compose up -d
+docker compose up --build -d   # first run, or after any code change
+docker compose up -d           # subsequent runs
+docker compose down            # stop; add -v to also wipe the database volume
 ```
+
+**Database only** — for running the apps on the host instead. The backend fails to boot without it:
+```bash
+docker compose up -d postgres
+```
+
+Credentials come from a gitignored `.env` (template: `.env.example`). `application.properties` uses `${VAR:default}` placeholders, so host runs fall back to `localhost` while Compose injects the `postgres` service name.
 
 **Backend** (`cd backend`, use `mvnw.cmd` on Windows cmd/PowerShell):
 ```bash
