@@ -1,15 +1,38 @@
+# Backend CI
+#
+# Pull requests targeting main: build and run the full test suite.
+# Pushes to main (merges) and manual runs: the same, plus upload the built jar as a
+# downloadable artifact named with the commit hash.
+#
+# The suite is six tests. Five are @WebMvcTest controller slices that mock the repository and
+# need no database; TripPlaneingApplicationTests.contextLoads is a full @SpringBootTest and does.
+# `mvnw package` runs all of them, so the Postgres service below is required either way.
+# The same command runs locally: cd backend && ./mvnw -B clean package
+
 name: Backend CI
 
 on:
+  pull_request:
+    branches: [main]
+    # Deliberately no paths filter. A required check that never starts would block the PR
+    # forever, and this repo has a separate Frontend CI workflow — a backend-only PR must
+    # still be able to report a frontend result, and vice versa.
   push:
     branches: [main]
+    # Safe to filter here: push runs are not PR status checks, so skipping a frontend-only
+    # merge costs nothing.
     paths:
       - 'backend/**'
       - '.github/workflows/backend.yml'
-  pull_request:
-    paths:
-      - 'backend/**'
-      - '.github/workflows/backend.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.event.pull_request.number || github.ref }}
+  # Replace an outdated PR run with the newest push; never cancel a main build.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
   run:
@@ -17,16 +40,13 @@ defaults:
 
 jobs:
   build:
+    name: build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
-    # TripPlaneingApplicationTests.contextLoads is a full @SpringBootTest and
-    # needs a real database. The five controller slice tests do not — they mock
-    # the repository — but `mvnw package` runs the whole suite, so Postgres has
-    # to be here for the build to pass.
-    #
-    # The values match the defaults in application.properties, and the service is
-    # reachable on localhost:5432 from the runner, so ${POSTGRES_HOST:localhost}
-    # resolves correctly with no extra environment configuration.
+    # Values match the defaults in application.properties, and the container is reachable on
+    # localhost:5432 from the runner, so ${POSTGRES_HOST:localhost} resolves with no extra
+    # configuration. The healthcheck is the gate — service containers have no depends_on.
     services:
       postgres:
         image: postgres:15
@@ -36,8 +56,6 @@ jobs:
           POSTGRES_PASSWORD: tp-testpassword
         ports:
           - 5432:5432
-        # Without this the job can start before Postgres accepts connections.
-        # `depends_on` has no equivalent here — the healthcheck is the gate.
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
@@ -45,14 +63,40 @@ jobs:
           --health-retries 5
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - name: Set build name
+        run: echo "SHORT_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '24'
           cache: maven
 
-      # Runs the full suite as part of `package`. `-B` is batch mode: no
-      # interactive prompts and far less download noise in the log.
-      - run: ./mvnw -B clean package
+      # -B is batch mode: no interactive prompts and far less download noise in the log.
+      - name: Build and test
+        run: ./mvnw -B clean package
+
+      - name: Upload the jar
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: trip-planeing-backend-${{ env.SHORT_SHA }}
+          path: backend/target/*.jar
+          if-no-files-found: error
+          # Short retention keeps artifact storage inside the free allowance.
+          retention-days: 7
+
+      # Surefire writes the per-test detail that the console summary omits. Uploaded on
+      # failure too — that is precisely when it is needed.
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports-${{ env.SHORT_SHA }}-${{ github.run_attempt }}
+          path: backend/target/surefire-reports/
+          if-no-files-found: ignore
+          retention-days: 7

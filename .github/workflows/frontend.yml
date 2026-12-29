@@ -1,17 +1,38 @@
+# Frontend CI
+#
+# Pull requests targeting main: lint and build.
+# Pushes to main (merges) and manual runs: the same, plus upload the built dist/ as a
+# downloadable artifact named with the commit hash.
+#
+# There is no test runner in this project yet, so lint and a successful production build are
+# the whole gate. ReminderApplet.jsx is excluded in eslint.config.js — it is an unfinished
+# scaffold with 25 real errors and is not routed in App.jsx.
+# The same commands run locally: cd frontend && npm ci && npm run lint && npm run build
+
 name: Frontend CI
 
-# Path-filtered so a backend-only change doesn't run this. The workflow file
-# itself is in the filter, otherwise edits to this file would never be tested.
 on:
+  pull_request:
+    branches: [main]
+    # Deliberately no paths filter. A required check that never starts would block the PR
+    # forever, and this repo has a separate Backend CI workflow — a frontend-only PR must
+    # still be able to report a backend result, and vice versa.
   push:
     branches: [main]
+    # Safe to filter here: push runs are not PR status checks, so skipping a backend-only
+    # merge costs nothing.
     paths:
       - 'frontend/**'
       - '.github/workflows/frontend.yml'
-  pull_request:
-    paths:
-      - 'frontend/**'
-      - '.github/workflows/frontend.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-ci-${{ github.event.pull_request.number || github.ref }}
+  # Replace an outdated PR run with the newest push; never cancel a main build.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
   run:
@@ -19,25 +40,43 @@ defaults:
 
 jobs:
   build:
+    name: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - name: Set build name
+        run: echo "SHORT_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
-          # `defaults.run.working-directory` only applies to `run` steps, not to
-          # actions, so this path is relative to the repo root.
+          # `defaults.run.working-directory` applies only to `run` steps, not to actions,
+          # so this path is relative to the repo root.
           cache-dependency-path: frontend/package-lock.json
 
-      # `npm ci` rather than `npm install`: installs exactly what
-      # package-lock.json pins and fails if the lockfile is out of sync.
-      - run: npm ci
+      # `npm ci` rather than `npm install`: installs exactly what package-lock.json pins and
+      # fails if the lockfile is out of sync, which is the behavior you want in CI.
+      - name: Install dependencies
+        run: npm ci
 
-      # Note ReminderApplet.jsx is excluded in eslint.config.js — it is an
-      # unfinished scaffold with 25 real errors and is not routed in App.jsx.
-      - run: npm run lint
+      - name: Lint
+        run: npm run lint
 
-      - run: npm run build
+      - name: Build
+        run: npm run build
+
+      - name: Upload the build
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: trip-planeing-frontend-${{ env.SHORT_SHA }}
+          path: frontend/dist/
+          if-no-files-found: error
+          # Short retention keeps artifact storage inside the free allowance.
+          retention-days: 7

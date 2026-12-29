@@ -15,7 +15,7 @@ Monorepo with two independently built apps plus root-level orchestration:
 - `backend/` — Spring Boot 3.5.0 REST API, Java 24, Maven wrapper
 - `frontend/` — React 19 + Vite 6 SPA
 - `docker-compose.yaml` — all three services (Postgres 15, backend, frontend), built from `backend/Dockerfile` and `frontend/Dockerfile`
-- `.github/workflows/` — path-filtered CI. `frontend.yml` runs lint and build; `backend.yml` runs the full test suite against a Postgres service container
+- `.github/workflows/` — CI. `frontend.yml` runs lint and build; `backend.yml` runs the full test suite against a Postgres service container. Both fire on PRs targeting `main` (no path filter, so a required check can never fail to start) and on pushes to `main` (path-filtered per stack, and uploading the build as an artifact)
 
 ## Commands
 
