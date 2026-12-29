@@ -1,0 +1,58 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend.yml'
+
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    # TripPlaneingApplicationTests.contextLoads is a full @SpringBootTest and
+    # needs a real database. The five controller slice tests do not — they mock
+    # the repository — but `mvnw package` runs the whole suite, so Postgres has
+    # to be here for the build to pass.
+    #
+    # The values match the defaults in application.properties, and the service is
+    # reachable on localhost:5432 from the runner, so ${POSTGRES_HOST:localhost}
+    # resolves correctly with no extra environment configuration.
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_DB: trip-planeing_app
+          POSTGRES_USER: tp-testuser
+          POSTGRES_PASSWORD: tp-testpassword
+        ports:
+          - 5432:5432
+        # Without this the job can start before Postgres accepts connections.
+        # `depends_on` has no equivalent here — the healthcheck is the gate.
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '24'
+          cache: maven
+
+      # Runs the full suite as part of `package`. `-B` is batch mode: no
+      # interactive prompts and far less download noise in the log.
+      - run: ./mvnw -B clean package
